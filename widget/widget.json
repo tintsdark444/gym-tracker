@@ -1,5 +1,5 @@
 {
- "skill": "48b56b1a.e4db8fd2",
+ "skill": "48b56b1a.3b505073",
  "harness": "1.1",
  "name": "Gym Tracker",
  "prompt": "A professional, minimalistic gym tracker to track the days I go to the gym: log today's workout, undo or edit a mistaken log, log days prior on the widget (the days I went before the widget existed), total gym visits as the primary statistic, a weekly streak (weeks in a row hitting the weekly goal) as the main streak alongside the daily streak, longest streak, workouts this week against a weekly goal of 4, monthly attendance percentage, and a calendar of workout days versus rest days. Dark near-black theme, subtle and restrained accent color, like a premium fitness app.",

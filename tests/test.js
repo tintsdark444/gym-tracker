@@ -70,6 +70,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await p.click('#log'); // remove today
   ok((await txt('#sCur')).startsWith('4'), 'streak alive from yesterday: ' + await txt('#sCur'));
   await p.click('#log');
+  const heat = await p.evaluate(() => { const h = document.getElementById('heat'), c = [...h.children];
+    return { n: c.length, cols: getComputedStyle(h).gridTemplateColumns.split(' ').length, now: c.findIndex(e => e.classList.contains('now')),
+      rowOfNow: Math.round((c.find(e => e.classList.contains('now')).getBoundingClientRect().top - c[0].getBoundingClientRect().top)), lastTop: Math.round(c[c.length-1].getBoundingClientRect().top - c[0].getBoundingClientRect().top),
+      firstRowSameTop: c.slice(0, 28).every(e => Math.abs(e.getBoundingClientRect().top - c[0].getBoundingClientRect().top) < 1) }; });
+  ok(heat.n === 168 && heat.cols === 28 && heat.firstRowSameTop, 'consistency grid: 24 weeks, 28 days per row, first row horizontal ' + JSON.stringify(heat));
+  ok(heat.now === 166 && heat.rowOfNow === heat.lastTop, 'today (Sat) is second to last, on the bottom row');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'desk.png'), fullPage: true });
 
   // unit tests of computeStats incl. DST, month/year edges

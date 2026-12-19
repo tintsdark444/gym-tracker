@@ -16,7 +16,7 @@ A minimal, dark gym attendance tracker: log the days you train, then follow your
 
 - **+ Log Workout** logs today. Tap any past day on the calendar to add or remove a workout. Every change can be undone.
 - Stats: total visits, weekly streak, daily streak (each with its best), this week against the goal, and this month's attendance.
-- Monthly calendar with month navigation, a weekly progress card with an adjustable goal (1–7 days, default 4), and an 18-week consistency grid.
+- Monthly calendar with month navigation, a weekly progress card with an adjustable goal (1–7 days, default 4), and a 24-week consistency grid that reads like text: days run left to right, four weeks (Monday to Sunday) per row, newest at the bottom right.
 - **Saving:** when opened as a Claude artifact, workouts are stored in your private Claude account storage and synced across devices. A copy is always kept in the browser's `localStorage`, so opening `web/index.html` directly still works and keeps your data on that device.
 
 ### Streak rules
@@ -28,7 +28,7 @@ All dates use your local time, and each date can only be logged once.
 
 ## iPhone widget
 
-Built for the Claude app's widget runtime (iOS 26.4 or later). It keeps its own history on the phone, separate from the web dashboard. Sizes: small, medium, large and extra large, plus Lock Screen and Control Center versions. **Logging earlier days:** tap the calendar button (Medium) or **Past days** (Large and Extra large) to open an editable calendar, then tap any past day to add or remove it. Medium shows one week at a time; the larger sizes show a whole month. Future days can't be logged. Small has no room for the calendar: add a Medium or Large copy of the widget to fill in your history (copies share the same data).
+Built for the Claude app's widget runtime (iOS 26.4 or later). It keeps its own history on the phone, separate from the web dashboard. Sizes: small, medium, large and extra large, plus Lock Screen and Control Center versions. The large sizes show the same 24-week consistency grid as the web dashboard. **Logging earlier days:** tap the calendar button (Medium) or **Past days** (Large and Extra large) to open an editable calendar, then tap any past day to add or remove it. Medium shows one week at a time; the larger sizes show a whole month. Future days can't be logged. Small has no room for the calendar: add a Medium or Large copy of the widget to fill in your history (copies share the same data).
 
 ## Tests
 

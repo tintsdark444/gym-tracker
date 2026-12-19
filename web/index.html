@@ -92,7 +92,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 .step button:disabled{opacity:.35}
 .step output{min-width:64px;text-align:center;color:var(--ink);font-weight:500;font-size:13px}
 
-.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-template-columns:repeat(18,minmax(0,1fr));gap:3px}
+.heat{display:grid;grid-template-columns:repeat(28,minmax(0,1fr));gap:3px}
 .heat i{aspect-ratio:1;border-radius:3px;background:var(--panel2)}
 .heat i.on{background:var(--acc)}
 .heat i.fut{background:transparent}
@@ -439,7 +439,8 @@ function renderWeek(set, t, st) {
 }
 
 function renderHeat(set, t) {
-  const weeks = 18, start = addDays(weekStart(t), -7 * (weeks - 1)), tk = keyOf(t);
+  // reads like text: days left to right, 4 weeks (Mon–Sun) per row, newest at the bottom right
+  const weeks = 24, start = addDays(weekStart(t), -7 * (weeks - 1)), tk = keyOf(t);
   let html = '', c = 0;
   for (let i = 0; i < weeks * 7; i++) {
     const d = addDays(start, i), k = keyOf(d), on = set.has(k), fut = d > t;

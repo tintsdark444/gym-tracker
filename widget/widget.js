@@ -65,10 +65,10 @@ const monthDots = (ctx, st, o = {}) => {
   return Dots({ data: cells.map(c => !c.inMonth ? null : c.day > st.today ? FUTURE : st.mark(c.day) ? 1 : 0), columns: 7, gap: 0.3, shape: "circle", color: CORAL,
     today: cells.findIndex(c => c.day === st.today), label: count(st.monthDone, "workout") + " this month", ...o });
 };
-// the last n weeks, Monday on top
+// the last n weeks, read like text: days left to right, 4 weeks (Mon to Sun) per row, newest at the bottom right
 const weeksDots = (st, n, o = {}) => {
   const first = st.week[0] - 7 * (n - 1);
-  return Dots({ data: daysFrom(first, n * 7).map(d => d > st.today ? FUTURE : st.mark(d) ? 1 : 0), rows: 7, gap: 0.3, shape: "rounded", color: CORAL,
+  return Dots({ data: daysFrom(first, n * 7).map(d => d > st.today ? FUTURE : st.mark(d) ? 1 : 0), columns: 28, gap: 0.3, shape: "rounded", color: CORAL,
     today: st.today - first, label: "Last " + n + " weeks", maxWidth: "infinity", ...o });
 };
 const weekLine = st => st.weekDone >= GOAL ? "Week goal reached" : st.weekDone + " of " + GOAL + " this week";
@@ -183,10 +183,10 @@ widget = {
     if (wide) {
       const col = (W - 40 - 32) / 2, mw = Math.min(col, Math.floor((H - 40 - 52) / 7.5 * 8.8));
       return HStack({ ...card, spacing: 32, align: "top" },
-        VStack({ align: "leading", spacing: 0, width: col, maxHeight: "infinity" }, head, gap(16), figures(st), gap(16), heat(26), gap(16), buttons),
+        VStack({ align: "leading", spacing: 0, width: col, maxHeight: "infinity" }, head, gap(16), figures(st), gap(16), heat(24), gap(16), buttons),
         VStack({ align: "leading", spacing: 0, width: col, maxHeight: "infinity" }, editing ? editor(ctx, st, col, H - 40) : [month(mw), Spacer()]));
     }
-    if (editing) return VStack(card, editor(ctx, st, W - 40, big ? 330 : H - 40), big ? [gap(16), heat(26), gap(16), logRow(st, 40, "Log workout", "Done")] : null);
+    if (editing) return VStack(card, editor(ctx, st, W - 40, big ? 330 : H - 40), big ? [gap(16), heat(24), gap(16), logRow(st, 40, "Log workout", "Done")] : null);
     if (big) {
       const mw = 176, inMonth = partsOf(dayAt(st.p.year, st.p.month + 1, 0)).n;
       return VStack(card, head, gap(16), figures(st), gap(16),
@@ -194,9 +194,9 @@ widget = {
           VStack({ align: "leading", spacing: 12, maxWidth: "infinity" },
             t(sayDay(st.today, ctx.locale, { month: "long" }), 17, "semibold"),
             figure("Trained", count(st.monthDone, "day")), figure("Rest days", count(st.elapsed - st.monthDone, "day")), figure("Days left", count(inMonth - st.elapsed, "day")))),
-        gap(16), heat(26), gap(16), buttons);
+        gap(16), heat(24), gap(16), buttons);
     }
-    return VStack(card, head, gap(16), figures(st), gap(16), heat(26), gap(16), buttons);
+    return VStack(card, head, gap(16), figures(st), gap(16), heat(24), gap(16), buttons);
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {

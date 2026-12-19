@@ -28,7 +28,7 @@ All dates use your local time, and each date can only be logged once.
 
 ## iPhone widget
 
-Built for the Claude app's widget runtime (iOS 26.4 or later). It keeps its own history on the phone, separate from the web dashboard. Sizes: small, medium, large and extra large, plus Lock Screen and Control Center versions. The large sizes include a **Yesterday** button for a forgotten log.
+Built for the Claude app's widget runtime (iOS 26.4 or later). It keeps its own history on the phone, separate from the web dashboard. Sizes: small, medium, large and extra large, plus Lock Screen and Control Center versions. **Logging earlier days:** tap the calendar button (Medium) or **Past days** (Large and Extra large) to open an editable calendar, then tap any past day to add or remove it. Medium shows one week at a time; the larger sizes show a whole month. Future days can't be logged. Small has no room for the calendar: add a Medium or Large copy of the widget to fill in your history (copies share the same data).
 
 ## Tests
 

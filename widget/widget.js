@@ -1,7 +1,7 @@
 // Gym tracker: log the days you train. Month in dots: each day is a dot, trained days in coral.
 const GOAL = 4;                       // gym days per week
 const P = (light, dark) => ({ light, dark });
-const CORAL = "#FF6B4F", INKC = "#F3F4F6";
+const CORAL = "#FF6B4F", INKC = "#F3F4F6", CELL = "#23252B", GROUNDC = "#0B0C0E";
 
 // dates and counts, from start.js as they are
 const DAY = 86400000;
@@ -37,7 +37,7 @@ const system = ({ ground = { light: "#FFFFFF", dark: "#1F1F1F" }, well = { light
     hero: (label, value, font = 34, o = {}) => VStack({ align: "leading", spacing: 2 }, t(label, 15, "regular", { color: gray }), t(value, font, "bold", { contentTransition: "numericText", accentable: true, ...o })),
     root: { containerBackground: { linear: [ground, ground] }, tint: accent, color: ink, lineGap: 3, padding: 4, ...FULL } }; };
 
-const { t, second, main, quiet, hero, root, ground } = system({ ground: "#0B0C0E", well: "#18191D", ink: INKC, gray: "#F3F4F6B3", accent: CORAL, muted: "#F3F4F68C" });
+const { t, second, main, quiet, hero, root, ground } = system({ ground: GROUNDC, well: "#18191D", ink: INKC, gray: "#F3F4F6B3", accent: CORAL, muted: "#F3F4F68C" });
 const FUTURE = "#F3F4F608";
 
 // weekly streak: Mon–Sun weeks in a row that reached GOAL. This week counts once it is met; an unfinished week never breaks it.
@@ -83,24 +83,73 @@ const logRow = (st, h, label = "Log workout", done = "Done today", margin = { ho
     ? HStack({ spacing: 6, height: h, maxWidth: "infinity", padding: { leading: 4 } }, Icon("check-circle", { font: 17, style: "fill", color: CORAL, effect: { value: st.total } }), t(done, 15, "semibold", { color: CORAL }), Spacer({ minLength: 4 }),
         Button({ action: "undo" }, Icon("arrow-bend-up-left", { label: "Undo today's workout", font: 17, weight: "semibold", color: INKC, width: h, height: h, border: { color: "#F3F4F633", width: 1 }, clip: "circle" })))
     : main(label, "log", {}, { icon: "plus", height: h, padding: { horizontal: 12 }, maxWidth: "infinity" }));
-const yBtn = st => { const on = st.mark(st.today - 1);
-  return Button({ action: "yesterday" }, HStack({ spacing: 6, height: 40, padding: { horizontal: 12 }, border: { color: "#F3F4F633", width: 1 }, clip: "capsule" },
-    Icon(on ? "check" : "plus", { font: 17, weight: "semibold", color: on ? CORAL : INKC, label: on ? "Done" : "Not done" }), t("Yesterday", 15, "semibold", { padding: { trailing: 4 } }))); };
+const iconBtn = (icon, label, action, args, o = {}) => Button({ action, args, hidden: o.hidden }, Icon(icon, { label, font: 17, weight: "semibold", color: INKC, width: 32, height: 32, ...o, hidden: undefined }));
+
+// ---- past days editor: tap a past day to add or remove it. Week view in medium, month view in larger sizes. ----
+const editOf = ctx => (ctx.state.edit ?? {})[ctx.family];
+const isWeekView = f => f === "medium";
+const anchorFor = (f, today) => isWeekView(f) ? weekOf(today, 1)[0] : today - partsOf(today).n + 1;   // a Monday, or the 1st of a month
+const dayCell = (st, ctx, day, size, inMonth = true) => {
+  if (!inMonth) return Rectangle({ fill: "clear", width: size, height: size });
+  const on = st.mark(day), isToday = day === st.today;
+  return Button({ action: "toggle", args: { day }, hidden: day > st.today },
+    Text(String(partsOf(day).n), { font: 15, weight: on ? "bold" : "regular", color: on ? GROUNDC : INKC, width: size, height: size, background: on ? CORAL : CELL, clip: "circle",
+      border: isToday ? { color: INKC, width: 1.5 } : undefined, label: sayDay(day, ctx.locale, { weekday: "long", month: "long", day: "numeric" }) + (on ? ", logged" : ", not logged") }));
+};
+const editHead = (st, ctx, title, atNow) => HStack({ spacing: 8, height: 32, maxWidth: "infinity", margin: { horizontal: -4 } },
+  iconBtn("caret-left", isWeekView(ctx.family) ? "Previous week" : "Previous month", "shift", { by: -1 }),
+  t(title, 15, "semibold", { maxWidth: "infinity", textAlign: "center" }),
+  iconBtn("caret-right", isWeekView(ctx.family) ? "Next week" : "Next month", "shift", { by: 1 }, { hidden: atNow }),
+  quiet("Done", "closeEdit", {}, { height: 32 }));
+
+function editor(ctx, st, w, h) {
+  const a = editOf(ctx), gapX = 8, labelsRow = size => HStack({ spacing: gapX }, weekdayLabels(ctx.locale, 1).map(l => second(l, 13, { width: size, textAlign: "center" })));
+  if (isWeekView(ctx.family)) {
+    const days = daysFrom(a, 7), size = Math.min(40, Math.floor((w - 6 * gapX) / 7));
+    const title = sayDay(a, ctx.locale, { month: "short", day: "numeric" }) + " – " + sayDay(a + 6, ctx.locale, { month: "short", day: "numeric" });
+    return VStack({ ...root, spacing: 0, align: "leading" }, editHead(st, ctx, title, a >= st.week[0]), Spacer({ minLength: 8 }),
+      labelsRow(size), Spacer({ minLength: 4 }), HStack({ spacing: gapX }, days.map(d => dayCell(st, ctx, d, size))));
+  }
+  const p = partsOf(a), grid = monthGrid(p.year, p.month, 1), gapY = 6;
+  const size = Math.min(40, Math.floor((w - 6 * gapX) / 7), Math.floor((h - 116) / 6));   // 116: header 32, gaps 8 + 6 + 8, labels 16, footer 16, 5 row gaps of 6
+  const done = daysFrom(a, partsOf(dayAt(p.year, p.month + 1, 0)).n).filter(d => d <= st.today && st.mark(d)).length;
+  return VStack({ spacing: 0, align: "leading", maxWidth: "infinity", maxHeight: "infinity", frameAlign: "top" },
+    editHead(st, ctx, sayDay(a, ctx.locale, { month: "long", year: "numeric" }), a >= anchorFor("large", st.today)),
+    VStack({ spacing: 0, padding: { top: 8 } }, labelsRow(size)),
+    VStack({ spacing: gapY, align: "leading", height: 6 + 6 * size + 5 * gapY, frameAlign: "top", padding: { top: 6 } }, grid.map(row => HStack({ spacing: gapX }, row.map(c => dayCell(st, ctx, c.day, size, c.inMonth))))),
+    second(count(done, "workout") + " this month", 13, { padding: { top: 8 } }), Spacer({ minLength: 0 }));
+}
 
 widget = {
   layout: 2,
-  initialState: { days: {} },
+  initialState: { days: {}, edit: {} },
   refreshMinutes: 720,
   timeline(ctx) { return midnights(ctx.now); },
   actions: {
     log(ctx) { const d = dayOf(ctx.now, ctx.timeZone); if (!ctx.state.days[d]) ctx.state.days = { ...ctx.state.days, [d]: 1 }; },
     undo(ctx) { const d = dayOf(ctx.now, ctx.timeZone), days = { ...ctx.state.days }; delete days[d]; ctx.state.days = days; },
-    yesterday(ctx) { const d = dayOf(ctx.now, ctx.timeZone) - 1, days = { ...ctx.state.days }; if (days[d]) delete days[d]; else days[d] = 1; ctx.state.days = days; },
+    openEdit(ctx) { ctx.state.edit = { ...(ctx.state.edit ?? {}), [ctx.family]: anchorFor(ctx.family, dayOf(ctx.now, ctx.timeZone)) }; },
+    closeEdit(ctx) { const e = { ...(ctx.state.edit ?? {}) }; delete e[ctx.family]; ctx.state.edit = e; },
+    shift(ctx, args) {
+      const f = ctx.family, e = { ...(ctx.state.edit ?? {}) }, today = dayOf(ctx.now, ctx.timeZone), a = e[f] ?? anchorFor(f, today), by = args?.by ?? 0;
+      let next = a;
+      if (isWeekView(f)) next = a + 7 * by; else { const p = partsOf(a); next = dayAt(p.year, p.month + by, 1); }
+      e[f] = Math.max(anchorFor(f, today) - 3660, Math.min(anchorFor(f, today), next));   // up to about 10 years back, never past now
+      ctx.state.edit = e;
+    },
+    toggle(ctx, args) {
+      const d = Number(args?.day), today = dayOf(ctx.now, ctx.timeZone);
+      if (!Number.isFinite(d) || d > today) return;   // never a future day
+      const days = { ...ctx.state.days };
+      if (days[d]) delete days[d]; else days[d] = 1;
+      ctx.state.days = days;
+    },
   },
-  leftOut: { small: ["yesterday"], medium: ["yesterday"] },
+  leftOut: { small: ["openEdit", "closeEdit", "shift", "toggle"] },
   render(ctx) {
     const f = ctx.family, st = stats(ctx), W = ctx.width, H = ctx.height;
     const card = { ...root, spacing: 0, align: "leading" }, gap = (m = 8) => Spacer({ minLength: m });
+    const editing = f !== "small" && editOf(ctx) != null;
 
     if (f === "small") return VStack(card,
       hero("Gym visits", st.total, 34),
@@ -108,10 +157,13 @@ widget = {
       gap(8), logRow(st, 36, "Log today", "Done"));
 
     if (f === "medium") {
+      if (editing) return editor(ctx, st, W - 40, H - 40);
       const side = 128;
       return HStack({ ...card, spacing: 20, align: "top" },
         VStack({ align: "leading", spacing: 0, ...FULL },
-          hero("Gym visits", st.total, 28), second(weekStreak(st), 15, { padding: { top: 4 } }), gap(8), logRow(st, 36, "Log workout", "Done")),
+          HStack({ spacing: 8, align: "top", maxWidth: "infinity" }, hero("Gym visits", st.total, 28), Spacer({ minLength: 0 }),
+            HStack({ margin: { top: -4 } }, iconBtn("calendar-plus", "Past days", "openEdit", {}, { color: { color: INKC, opacity: 0.7 }, border: { color: "#F3F4F633", width: 1 }, clip: "circle" }))),
+          second(weekStreak(st), 15, { padding: { top: 4 } }), gap(8), logRow(st, 36, "Log workout", "Done")),
         VStack({ align: "leading", spacing: 4, width: side, maxHeight: "infinity", frameAlign: "top" },
           second("Week " + st.weekDone + " of " + GOAL, 15), monthDots(ctx, st, { width: side })));
     }
@@ -121,7 +173,8 @@ widget = {
       VStack({ align: "trailing", spacing: 4, padding: { bottom: 8 } }, second(weekLine(st), 15), second(st.pct + "% this month", 15)));
     const heat = n => VStack({ spacing: 4, maxWidth: "infinity" }, weeksDots(st, n),
       HStack({ maxWidth: "infinity" }, second("Last " + n + " weeks", 13), Spacer(), second(count(daysFrom(st.week[0] - 7 * (n - 1), n * 7).filter(st.mark).length, "workout"), 13)));
-    const buttons = HStack({ spacing: 8, maxWidth: "infinity", margin: { horizontal: -4, bottom: -4 } }, logRow(st, 40, "Log workout", "Done", {}), yBtn(st));
+    const pastBtn = quiet("Past days", "openEdit", {}, { icon: "calendar-plus", height: 40 });
+    const buttons = HStack({ spacing: 8, maxWidth: "infinity", margin: { horizontal: -4, bottom: -4 } }, logRow(st, 40, "Log workout", "Done", {}), pastBtn);
     const labels = w => HStack({ spacing: 0, width: w }, weekdayLabels(ctx.locale, 1).map(l => second(l, 13, { maxWidth: "infinity" })));
     const month = (w, title = true) => VStack({ align: "leading", spacing: 6 },
       title ? HStack({ width: w }, t(sayDay(st.today, ctx.locale, { month: "long", year: "numeric" }), 15, "semibold"), Spacer(), second(count(st.monthDone, "workout"), 13)) : null,
@@ -131,8 +184,9 @@ widget = {
       const col = (W - 40 - 32) / 2, mw = Math.min(col, Math.floor((H - 40 - 52) / 7.5 * 8.8));
       return HStack({ ...card, spacing: 32, align: "top" },
         VStack({ align: "leading", spacing: 0, width: col, maxHeight: "infinity" }, head, gap(16), figures(st), gap(16), heat(26), gap(16), buttons),
-        VStack({ align: "leading", spacing: 0, width: col, maxHeight: "infinity" }, month(mw), Spacer()));
+        VStack({ align: "leading", spacing: 0, width: col, maxHeight: "infinity" }, editing ? editor(ctx, st, col, H - 40) : [month(mw), Spacer()]));
     }
+    if (editing) return VStack(card, editor(ctx, st, W - 40, big ? 330 : H - 40), big ? [gap(16), heat(26), gap(16), logRow(st, 40, "Log workout", "Done")] : null);
     if (big) {
       const mw = 176, inMonth = partsOf(dayAt(st.p.year, st.p.month + 1, 0)).n;
       return VStack(card, head, gap(16), figures(st), gap(16),

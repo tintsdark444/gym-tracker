@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gym tracker</title>
+<link rel="artifact-thumbnail" href="thumb.png">
+<meta name="claude:search" content="A personal gym attendance tracker. Log the days you train with one button, see them highlighted on a monthly calendar, and follow total visits, weekly and daily streaks, weekly goal progress and monthly attendance. Dark, minimal fitness dashboard in the style of a habit tracker or workout log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0c0e;--panel:#131417;--panel2:#18191d;--line:#25272c;--line2:#2f3238;--ink:#f3f4f6;--mute:#9a9ea7;--dim:#5b5f68;--acc:#ff6b4f;--acc-soft:rgba(255,107,79,.14);--acc-line:rgba(255,107,79,.42);--r:16px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{cursor:default}
+svg{display:block}
+main{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,44px) max(16px,4vw) 48px}
+
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px;letter-spacing:.14em}
+.brand i{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);color:var(--acc)}
+#date{color:var(--mute);font-size:13px;white-space:nowrap}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px;padding:28px 0 24px}
+#greet{margin:0;font-size:clamp(24px,3.4vw,32px);line-height:1.1;font-weight:600;letter-spacing:-.02em}
+#sub{margin:8px 0 0;color:var(--mute);font-size:15px}
+#log{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:12px;background:var(--ink);color:#0b0c0e;font-weight:600;font-size:15px;transition:background .15s,color .15s,transform .15s}
+#log:hover{background:#fff}
+#log:active{transform:scale(.98)}
+#log.done{background:var(--acc-soft);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc-line)}
+#log.done:hover{background:rgba(255,107,79,.2)}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.stats{display:grid;grid-template-columns:1.35fr repeat(4,minmax(0,1fr));gap:0;overflow:hidden}
+.stat{padding:20px 22px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-size:28px;line-height:1.1;font-weight:600;letter-spacing:-.02em}
+.stat b small{font-size:14px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:4px}
+.stat span{display:block;font-size:13px;color:var(--mute);margin-top:6px}
+.stat em{display:block;font-style:normal;font-size:13px;color:var(--dim);margin-top:2px}
+.stat.main b{font-size:52px;letter-spacing:-.035em}
+.stat.main span{color:var(--ink);font-weight:500}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.col{display:grid;gap:16px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:18px 20px 0}
+.ph h2{margin:0;font-size:15px;font-weight:600}
+.ph p{margin:0;color:var(--mute);font-size:13px}
+.pb{padding:16px 20px 20px}
+
+.nav{display:flex;align-items:center;gap:4px}
+.nav button{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--mute)}
+.nav button:hover{background:var(--panel2);color:var(--ink)}
+.nav #todayBtn{width:auto;padding:0 12px;font-size:13px;font-weight:500}
+.wk,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wk{margin-bottom:6px}
+.wk span{text-align:center;font-size:12px;color:var(--dim);font-weight:500}
+.d{position:relative;aspect-ratio:1;max-height:62px;border-radius:10px;display:grid;place-items:center;font-size:14px;font-weight:500;color:var(--mute);background:var(--panel2);border:1px solid transparent;transition:background .12s,border-color .12s}
+.d:not(:disabled):hover{border-color:var(--line2);color:var(--ink)}
+.d.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--acc)}
+.d.on::after{content:"";position:absolute;bottom:18%;width:4px;height:4px;border-radius:50%;background:var(--acc)}
+.d.on:not(:disabled):hover{border-color:var(--acc)}
+.d.today{box-shadow:0 0 0 1.5px var(--ink) inset;color:var(--ink)}
+.d.today.on{color:var(--acc)}
+.d:disabled{background:transparent;color:var(--dim);opacity:.55}
+.d.pad{visibility:hidden}
+.calfoot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.legend{display:flex;gap:14px;align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--panel2);border:1px solid var(--line2)}
+.legend i.a{background:var(--acc-soft);border-color:var(--acc-line)}
+
+.big{display:flex;align-items:baseline;gap:6px}
+.big b{font-size:36px;line-height:1;font-weight:600;letter-spacing:-.03em}
+.big span{color:var(--mute);font-size:15px}
+.bar{height:6px;border-radius:6px;background:var(--panel2);margin:14px 0 8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:6px;background:var(--acc);transition:width .3s ease}
+#wkmsg{font-size:13px;color:var(--mute);margin:0}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:18px}
+.days div{text-align:center;font-size:12px;color:var(--dim)}
+.days i{display:block;height:28px;border-radius:8px;background:var(--panel2);margin-bottom:6px;border:1px solid transparent}
+.days .on i{background:var(--acc);}
+.days .now i{border-color:var(--ink)}
+.days .now{color:var(--ink)}
+.goal{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.step button{width:40px;height:36px;color:var(--mute);font-size:17px}
+.step button:hover:not(:disabled){background:var(--panel2);color:var(--ink)}
+.step button:disabled{opacity:.35}
+.step output{min-width:64px;text-align:center;color:var(--ink);font-weight:500;font-size:13px}
+
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-template-columns:repeat(18,minmax(0,1fr));gap:3px}
+.heat i{aspect-ratio:1;border-radius:3px;background:var(--panel2)}
+.heat i.on{background:var(--acc)}
+.heat i.fut{background:transparent}
+.heat i.now{box-shadow:0 0 0 1px var(--ink) inset}
+.heatfoot{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;color:var(--dim)}
+
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:22px;font-size:12px;color:var(--dim)}
+#sync::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dim);margin-right:7px;vertical-align:1px}
+#sync.ok::before{background:#5ac08a}
+#sync.warn::before{background:#d9a441}
+
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,16px);display:flex;align-items:center;gap:14px;padding:10px 10px 10px 16px;border-radius:12px;background:#1d1f23;border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:14px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{height:32px;padding:0 12px;border-radius:8px;color:var(--acc);font-weight:600;font-size:13px}
+#toast button:hover{background:var(--acc-soft)}
+
+.pop{animation:pop .42s ease}
+@keyframes pop{40%{transform:scale(1.06)}}
+.d.flash{animation:flash .6s ease}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--acc-line)}100%{box-shadow:0 0 0 10px rgba(255,107,79,0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:860px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{border-left:0;border-top:1px solid var(--line)}
+  .stat.main{grid-column:1/-1;border-top:0}
+  .stat:nth-child(odd):not(.main){border-left:1px solid var(--line)}
+}
+@media (max-width:520px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  #log{width:100%;justify-content:center}
+  .stat{padding:16px}
+  .stat b{font-size:24px}
+  .stat.main b{font-size:44px}
+  .ph,.pb{padding-left:14px;padding-right:14px}
+  .wk,.cal{gap:4px}
+  .d{font-size:13px;border-radius:8px}
+  #date{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg></i>GYM TRACKER</div>
+    <div id="date"></div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1 id="greet">Welcome back.</h1>
+      <p id="sub">Loading your history…</p>
+    </div>
+    <button id="log" type="button"></button>
+  </section>
+
+  <section class="panel stats" aria-label="Statistics">
+    <div class="stat main"><b id="sTotal">0</b><span>Total gym visits</span><em id="sSince">No workouts yet</em></div>
+    <div class="stat"><b id="sWk">0</b><span>Weekly streak</span><em id="sWkNote">Best 0 weeks</em></div>
+    <div class="stat"><b id="sCur">0</b><span>Daily streak</span><em id="sCurNote">Best 0 days</em></div>
+    <div class="stat"><b id="sWeek">0</b><span>This week</span><em id="sWeekNote">Mon – Sun</em></div>
+    <div class="stat"><b id="sPct">0%</b><span>This month</span><em id="sPctNote">of days so far</em></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-label="Calendar">
+      <div class="ph">
+        <h2 id="calTitle">Month</h2>
+        <div class="nav">
+          <button id="todayBtn" type="button">Today</button>
+          <button id="prev" type="button" aria-label="Previous month"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <button id="next" type="button" aria-label="Next month"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        </div>
+      </div>
+      <div class="pb">
+        <div class="wk"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div class="cal" id="cal"></div>
+        <div class="calfoot">
+          <span id="calSum"></span>
+          <span class="legend"><span><i class="a"></i>Workout</span><span><i></i>Rest</span></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="col">
+      <section class="panel" aria-label="Weekly progress">
+        <div class="ph"><h2>This week</h2><p id="wkRange"></p></div>
+        <div class="pb">
+          <div class="big"><b id="wkCount">0</b><span id="wkOf">of 4 days</span></div>
+          <div class="bar" role="progressbar" aria-label="Weekly goal progress" aria-valuemin="0" id="wkBar"><i></i></div>
+          <p id="wkmsg"></p>
+          <div class="days" id="wkDays"></div>
+          <div class="goal">
+            <span>Weekly goal</span>
+            <div class="step">
+              <button type="button" id="gMinus" aria-label="Decrease weekly goal">−</button>
+              <output id="gVal" aria-live="polite">4 days</output>
+              <button type="button" id="gPlus" aria-label="Increase weekly goal">+</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Consistency">
+        <div class="ph"><h2>Consistency</h2><p id="heatSum"></p></div>
+        <div class="pb">
+          <div class="heat" id="heat"></div>
+          <div class="heatfoot"><span id="heatStart"></span><span>Today</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <span id="sync">Saved on this device</span>
+    <span>Tap any past day on the calendar to add or remove a workout.</span>
+  </footer>
+</main>
+
+<div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="undo">Undo</button></div>
+
+<script>
+{
+/* ---------- date helpers (all local time, noon-anchored to avoid DST edges) ---------- */
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const todayDate = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate(), 12); };
+const weekStart = d => addDays(d, -((d.getDay() + 6) % 7)); // Monday
+const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
+const fmt = (d, o) => d.toLocaleDateString(undefined, o);
+const isKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k);
+
+/* ---------- pure statistics ---------- */
+function computeStats(set, today, goal) {
+  const tk = keyOf(today);
+  // current streak: alive if today or yesterday is logged
+  let cur = 0, d = set.has(tk) ? today : addDays(today, -1);
+  while (set.has(keyOf(d))) { cur++; d = addDays(d, -1); }
+  // longest streak over all history
+  let best = 0, run = 0, prev = null;
+  for (const k of [...set].sort()) {
+    run = prev && keyOf(addDays(parseKey(prev), 1)) === k ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = k;
+  }
+  const ws = weekStart(today);
+  let week = 0;
+  for (let i = 0; i < 7; i++) if (set.has(keyOf(addDays(ws, i)))) week++;
+  const y = today.getFullYear(), m = today.getMonth(), elapsed = today.getDate();
+  let month = 0;
+  for (let i = 1; i <= elapsed; i++) if (set.has(keyOf(new Date(y, m, i, 12)))) month++;
+  // weekly streak: consecutive Mon–Sun weeks that reached the goal. This week counts once met; an unfinished week never breaks it.
+  const met = w => { let c = 0; for (let i = 0; i < 7; i++) if (set.has(keyOf(addDays(w, i)))) c++; return c >= goal; };
+  const weekMet = week >= goal;
+  let wcur = weekMet ? 1 : 0;
+  for (let w = addDays(ws, -7), n = 0; n < 520 && met(w); w = addDays(w, -7), n++) wcur++;
+  let wbest = 0, wrun = 0;
+  if (set.size) for (let w = weekStart(parseKey([...set].sort()[0])); keyOf(w) <= keyOf(ws); w = addDays(w, 7)) {
+    if (met(w)) { wrun++; if (wrun > wbest) wbest = wrun; } else if (keyOf(w) !== keyOf(ws)) wrun = 0;
+  }
+  return { total: set.size, cur, best, week, month, elapsed, pct: Math.round(month / elapsed * 100), goal, loggedToday: set.has(tk), wcur, wbest, weekMet };
+}
+
+/* ---------- state + local persistence ---------- */
+const LS = 'gym-tracker.v1';
+const S = { days: new Map(), goal: 4, pending: [] }; // days: dateKey -> loggedAt (ms)
+function loadLocal() {
+  try {
+    const j = JSON.parse(localStorage.getItem(LS) || 'null');
+    if (!j) return;
+    S.days = new Map(Object.entries(j.days || {}).filter(([k]) => isKey(k)));
+    S.goal = clampGoal(j.goal);
+    S.pending = Array.isArray(j.pending) ? j.pending : [];
+  } catch (e) {}
+}
+function saveLocal() {
+  try { localStorage.setItem(LS, JSON.stringify({ days: Object.fromEntries(S.days), goal: S.goal, pending: S.pending })); } catch (e) {}
+}
+function clampGoal(g) { g = Number(g); return g >= 1 && g <= 7 ? Math.round(g) : 4; }
+
+/* ---------- account sync (Claude artifact db, private per person) ---------- */
+let R = null;
+const syncEl = document.getElementById('sync');
+function setSync(state) {
+  const t = { ok: 'Synced to your account', local: 'Saved on this device', warn: 'Offline — changes saved on this device and will sync later', wait: 'Connecting…' };
+  syncEl.textContent = t[state] || t.local;
+  syncEl.className = state === 'ok' ? 'ok' : state === 'warn' ? 'warn' : '';
+}
+function queue(op) { S.pending = S.pending.filter(p => p.k !== op.k).concat(op); saveLocal(); }
+async function pushOp(op) {
+  const ref = R.db.doc(`${R.base}/lists/workouts/${op.k}`);
+  if (op.on) await ref.set({ date: op.k, at: op.at || Date.now() }); else await ref.delete();
+}
+async function flush() {
+  for (const op of [...S.pending]) {
+    try { await pushOp(op); S.pending = S.pending.filter(p => p !== op); saveLocal(); }
+    catch (e) { setSync('warn'); return; }
+  }
+}
+async function connect() {
+  const c = window.claude;
+  if (!c || typeof c.use !== 'function') { setSync('local'); return; }
+  setSync('wait');
+  const timer = setTimeout(() => { if (!R?.live) setSync('warn'); }, 10000);
+  try {
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+    const id = db && user ? await user.id() : null;
+    if (!id) { clearTimeout(timer); setSync('local'); return; }
+    R = { db, base: 'data/users/' + id, live: false };
+    await flush();
+    db.collection(`${R.base}/lists/workouts`).onSnapshot(snap => {
+      if (snap.metadata && snap.metadata.fromCache && !snap.docs.length) return; // never trust an empty cache
+      const m = new Map();
+      for (const d of snap.docs) {
+        const v = d.data() || {}, k = v.date || d.id;
+        if (isKey(k)) m.set(k, v.at || 0);
+      }
+      for (const p of S.pending) p.on ? m.set(p.k, p.at) : m.delete(p.k); // keep unsynced local edits
+      S.days = m; saveLocal(); render();
+      if (!(snap.metadata && snap.metadata.fromCache)) { R.live = true; clearTimeout(timer); setSync(S.pending.length ? 'warn' : 'ok'); }
+    }, () => setSync('warn'));
+    db.doc(`${R.base}/settings`).onSnapshot(s => {
+      if (s.exists) { const g = clampGoal(s.data().goal); if (g !== S.goal) { S.goal = g; saveLocal(); render(); } }
+    }, () => {});
+  } catch (e) { clearTimeout(timer); setSync(R ? 'warn' : 'local'); }
+}
+
+/* ---------- actions ---------- */
+async function setDay(k, on, at) {
+  if (!isKey(k) || parseKey(k) > todayDate()) return; // no future logs
+  if (on === S.days.has(k)) return;                   // no duplicates
+  const op = { k, on, at: on ? (at || Date.now()) : 0 };
+  if (on) S.days.set(k, op.at); else S.days.delete(k);
+  queue(op); render();
+  if (R) { try { await pushOp(op); S.pending = S.pending.filter(p => p !== op && !(p.k === k && p.on === on)); saveLocal(); if (R.live) setSync('ok'); } catch (e) { setSync('warn'); } }
+}
+async function setGoal(g) {
+  S.goal = clampGoal(g); saveLocal(); render();
+  if (R) { try { await R.db.doc(`${R.base}/settings`).set({ goal: S.goal }); } catch (e) { setSync('warn'); } }
+}
+
+/* ---------- toast with undo ---------- */
+const toast = document.getElementById('toast'), toastMsg = document.getElementById('toastMsg');
+let lastAction = null, toastTimer = 0;
+function showToast(msg, action) {
+  lastAction = action; toastMsg.textContent = msg;
+  toast.classList.add('show'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+}
+document.getElementById('undo').addEventListener('click', () => {
+  if (lastAction) setDay(lastAction.k, !lastAction.on, lastAction.at);
+  lastAction = null; toast.classList.remove('show');
+});
+
+function toggle(k) {
+  const was = S.days.has(k), at = S.days.get(k);
+  setDay(k, !was);
+  const d = parseKey(k), label = keyOf(todayDate()) === k ? 'today' : fmt(d, { weekday: 'short', month: 'short', day: 'numeric' });
+  showToast(was ? `Workout removed for ${label}` : `Workout logged for ${label}`, { k, on: !was, at });
+  if (!was) {
+    const cell = document.querySelector(`.d[data-k="${k}"]`);
+    if (cell) { cell.classList.remove('flash'); void cell.offsetWidth; cell.classList.add('flash'); }
+    const n = document.getElementById('sTotal'); n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+  }
+}
+
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+let view = (() => { const t = todayDate(); return { y: t.getFullYear(), m: t.getMonth() }; })();
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function render() {
+  const t = todayDate(), set = new Set(S.days.keys()), st = computeStats(set, t, S.goal);
+  const h = new Date().getHours();
+
+  $('date').textContent = fmt(t, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  $('greet').textContent = h < 5 ? 'Late session?' : h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
+  const left = Math.max(0, st.goal - st.week);
+  $('sub').textContent = st.total === 0 ? 'Log your first workout to start building your streak.'
+    : st.loggedToday ? (left ? `Today's session is in. ${plural(left, 'more day')} to reach this week's goal.` : `Today's session is in. Weekly goal reached.`)
+    : left ? `${st.week} of ${st.goal} this week. Ready when you are.` : `Weekly goal reached. Anything more is a bonus.`;
+
+  const log = $('log');
+  log.classList.toggle('done', st.loggedToday);
+  log.innerHTML = st.loggedToday
+    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Logged today'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Log Workout';
+  log.setAttribute('aria-label', st.loggedToday ? "Logged today. Activate to remove today's workout" : "Log today's workout");
+
+  // stats
+  $('sTotal').textContent = st.total;
+  const first = [...set].sort()[0];
+  $('sSince').textContent = first ? `Since ${fmt(parseKey(first), { month: 'short', day: 'numeric', year: 'numeric' })}` : 'No workouts yet';
+  $('sWk').innerHTML = `${st.wcur}<small>${st.wcur === 1 ? 'week' : 'weeks'}</small>`;
+  $('sWkNote').textContent = st.wcur && !st.weekMet ? `${plural(st.goal - st.week, 'more day')} to extend` : `Best ${plural(st.wbest, 'week')}`;
+  $('sCur').innerHTML = `${st.cur}<small>${st.cur === 1 ? 'day' : 'days'}</small>`;
+  $('sCurNote').textContent = `Best ${plural(st.best, 'day')}`;
+  $('sWeek').innerHTML = `${st.week}<small>/ ${st.goal}</small>`;
+  $('sPct').textContent = st.pct + '%';
+  $('sPctNote').textContent = `${st.month} of ${st.elapsed} days so far`;
+
+  renderCalendar(set, t);
+  renderWeek(set, t, st);
+  renderHeat(set, t);
+}
+
+function renderCalendar(set, t) {
+  const { y, m } = view, first = new Date(y, m, 1, 12), lead = (first.getDay() + 6) % 7, n = daysInMonth(y, m);
+  const tk = keyOf(t);
+  $('calTitle').textContent = fmt(first, { month: 'long', year: 'numeric' });
+  $('todayBtn').hidden = y === t.getFullYear() && m === t.getMonth();
+  let html = '<span class="d pad"></span>'.repeat(lead);
+  let count = 0, elapsed = 0;
+  for (let i = 1; i <= n; i++) {
+    const d = new Date(y, m, i, 12), k = keyOf(d), on = set.has(k), fut = d > t;
+    if (on) count++;
+    if (!fut) elapsed++;
+    const label = `${fmt(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${on ? 'workout' : fut ? 'upcoming' : 'rest day'}`;
+    html += `<button type="button" class="d${on ? ' on' : ''}${k === tk ? ' today' : ''}" data-k="${k}" aria-pressed="${on}" aria-label="${label}"${fut ? ' disabled' : ''}>${i}</button>`;
+  }
+  $('cal').innerHTML = html;
+  $('calSum').textContent = elapsed === 0 ? 'Upcoming month'
+    : `${plural(count, 'workout')} · ${Math.round(count / elapsed * 100)}% attendance${elapsed < n ? ' so far' : ''}`;
+}
+
+function renderWeek(set, t, st) {
+  const ws = weekStart(t), we = addDays(ws, 6), tk = keyOf(t);
+  $('wkRange').textContent = `${fmt(ws, { month: 'short', day: 'numeric' })} – ${fmt(we, { month: 'short', day: 'numeric' })}`;
+  $('wkCount').textContent = st.week;
+  $('wkOf').textContent = `of ${plural(st.goal, 'day')}`;
+  const pct = Math.min(100, st.week / st.goal * 100);
+  $('wkBar').firstElementChild.style.width = pct + '%';
+  $('wkBar').setAttribute('aria-valuemax', st.goal); $('wkBar').setAttribute('aria-valuenow', st.week);
+  const left = st.goal - st.week;
+  $('wkmsg').textContent = left <= 0 ? (st.week > st.goal ? `Goal beaten by ${plural(st.week - st.goal, 'day')}.` : 'Goal reached for this week.')
+    : `${plural(left, 'more day')} to reach your goal.`;
+  const names = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  $('wkDays').innerHTML = names.map((n, i) => { const k = keyOf(addDays(ws, i)); return `<div class="${set.has(k) ? 'on' : ''}${k === tk ? ' now' : ''}"><i></i>${n}</div>`; }).join('');
+  $('gVal').textContent = plural(st.goal, 'day');
+  $('gMinus').disabled = st.goal <= 1; $('gPlus').disabled = st.goal >= 7;
+}
+
+function renderHeat(set, t) {
+  const weeks = 18, start = addDays(weekStart(t), -7 * (weeks - 1)), tk = keyOf(t);
+  let html = '', c = 0;
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = addDays(start, i), k = keyOf(d), on = set.has(k), fut = d > t;
+    if (on) c++;
+    html += `<i class="${on ? 'on' : ''}${fut ? ' fut' : ''}${k === tk ? ' now' : ''}" title="${fmt(d, { month: 'short', day: 'numeric' })}${on ? ' · workout' : ''}"></i>`;
+  }
+  $('heat').innerHTML = html;
+  $('heatSum').textContent = `${plural(c, 'workout')} in ${weeks} weeks`;
+  $('heatStart').textContent = fmt(start, { month: 'short', day: 'numeric' });
+}
+
+/* ---------- events ---------- */
+$('log').addEventListener('click', () => {
+  toggle(keyOf(todayDate()));
+  const b = $('log'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+});
+$('cal').addEventListener('click', e => { const b = e.target.closest('button.d'); if (b && !b.disabled) toggle(b.dataset.k); });
+const shift = n => { const d = new Date(view.y, view.m + n, 1); view = { y: d.getFullYear(), m: d.getMonth() }; render(); };
+$('prev').addEventListener('click', () => shift(-1));
+$('next').addEventListener('click', () => shift(1));
+$('todayBtn').addEventListener('click', () => { const t = todayDate(); view = { y: t.getFullYear(), m: t.getMonth() }; render(); });
+$('gMinus').addEventListener('click', () => setGoal(S.goal - 1));
+$('gPlus').addEventListener('click', () => setGoal(S.goal + 1));
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft' && !e.target.closest('.cal')) shift(-1);
+  if (e.key === 'ArrowRight' && !e.target.closest('.cal')) shift(1);
+});
+// roll over to a new day if left open past midnight
+let lastKey = keyOf(todayDate());
+setInterval(() => { const k = keyOf(todayDate()); if (k !== lastKey) { lastKey = k; render(); } }, 30000);
+addEventListener('claude:export', e => e.detail.setRows('#cal', [...S.days.keys()].sort().map(k => ({ Date: k, Day: fmt(parseKey(k), { weekday: 'long' }), Status: 'Workout' }))));
+
+/* ---------- boot ---------- */
+window.__gymTest = { computeStats, keyOf, parseKey, addDays };
+loadLocal();
+render();
+connect();
+}
+</script>
+</body>
+</html>

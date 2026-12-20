@@ -4,6 +4,8 @@ A minimal, dark gym attendance tracker: log the days you train, then follow your
 
 ![Gym Tracker dashboard](web/thumb.png)
 
+**Use it:** https://tintsdark444.github.io/gym-tracker/ (no account needed; your workouts are saved in your own browser, on that device).
+
 ## What's here
 
 | Path | What it is |

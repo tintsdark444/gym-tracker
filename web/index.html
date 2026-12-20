@@ -261,28 +261,38 @@ function computeStats(set, today, goal) {
 
 /* ---------- state + local persistence ---------- */
 const LS = 'gym-tracker.v1';
-const S = { days: new Map(), goal: 4, pending: [] }; // days: dateKey -> loggedAt (ms)
+const S = { days: new Map(), goal: 4, pending: [], deviceOnly: false }; // days: dateKey -> loggedAt (ms); deviceOnly: this visitor's saves were refused
 function loadLocal() {
   try {
     const j = JSON.parse(localStorage.getItem(LS) || 'null');
     if (!j) return;
     S.days = new Map(Object.entries(j.days || {}).filter(([k]) => isKey(k)));
     S.goal = clampGoal(j.goal);
-    S.pending = Array.isArray(j.pending) ? j.pending : [];
+    S.deviceOnly = j.deviceOnly === true;
+    S.pending = CAN_SYNC && Array.isArray(j.pending) ? j.pending : [];
   } catch (e) {}
 }
 function saveLocal() {
-  try { localStorage.setItem(LS, JSON.stringify({ days: Object.fromEntries(S.days), goal: S.goal, pending: S.pending })); } catch (e) {}
+  try { localStorage.setItem(LS, JSON.stringify({ days: Object.fromEntries(S.days), goal: S.goal, pending: S.pending, deviceOnly: S.deviceOnly })); } catch (e) {}
 }
 function clampGoal(g) { g = Number(g); return g >= 1 && g <= 7 ? Math.round(g) : 4; }
 
 /* ---------- account sync (Claude artifact db, private per person) ---------- */
-let R = null;
+let R = null, unsubs = [];
+const CAN_SYNC = !!(window.claude && typeof window.claude.use === 'function'); // false on GitHub Pages or a local file
+const refused = e => !!e && e.code === 'invalid_argument'; // the store says this visitor may not save here (e.g. view-only access)
 const syncEl = document.getElementById('sync');
 function setSync(state) {
-  const t = { ok: 'Synced to your account', local: 'Saved on this device', warn: 'Offline — changes saved on this device and will sync later', wait: 'Connecting…' };
+  const t = { ok: 'Synced to your account', local: 'Saved on this device', warn: 'Offline — changes saved on this device and will sync later', wait: 'Connecting…',
+    device: 'Saved on this device only — your access to this page can’t save to your account' };
   syncEl.textContent = t[state] || t.local;
   syncEl.className = state === 'ok' ? 'ok' : state === 'warn' ? 'warn' : '';
+}
+// view-only visitors: keep everything in this browser, stop syncing, and never let the (empty) account copy replace local data
+function goDeviceOnly() {
+  R = { ...(R || {}), readonly: true };
+  unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = [];
+  S.pending = []; S.deviceOnly = true; saveLocal(); setSync('device');
 }
 function queue(op) { S.pending = S.pending.filter(p => p.k !== op.k).concat(op); saveLocal(); }
 async function pushOp(op) {
@@ -292,21 +302,28 @@ async function pushOp(op) {
 async function flush() {
   for (const op of [...S.pending]) {
     try { await pushOp(op); S.pending = S.pending.filter(p => p !== op); saveLocal(); }
-    catch (e) { setSync('warn'); return; }
+    catch (e) { if (refused(e)) goDeviceOnly(); else setSync('warn'); return; }
   }
 }
 async function connect() {
   const c = window.claude;
   if (!c || typeof c.use !== 'function') { setSync('local'); return; }
   setSync('wait');
-  const timer = setTimeout(() => { if (!R?.live) setSync('warn'); }, 10000);
+  const timer = setTimeout(() => { if (!R?.live && !R?.readonly) setSync('warn'); }, 10000);
   try {
     const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
     const id = db && user ? await user.id() : null;
     if (!id) { clearTimeout(timer); setSync('local'); return; }
+    const canWrite = typeof user.can === 'function' ? await user.can('data.write').catch(() => null) : null;
+    if (canWrite === false) { clearTimeout(timer); goDeviceOnly(); return; }
     R = { db, base: 'data/users/' + id, live: false };
+    // last visit was device-only: try to upload what this browser holds before reading the account copy.
+    // Refused again -> stay device-only, so the (empty) account copy never replaces local data.
+    if (S.deviceOnly) S.pending = [...S.days].map(([k, at]) => ({ k, on: true, at: at || Date.now() }));
     await flush();
-    db.collection(`${R.base}/lists/workouts`).onSnapshot(snap => {
+    if (R.readonly) { clearTimeout(timer); return; }
+    if (S.deviceOnly) { S.deviceOnly = false; saveLocal(); try { await db.doc(`${R.base}/settings`).set({ goal: S.goal }); } catch (e) {} }
+    unsubs.push(db.collection(`${R.base}/lists/workouts`).onSnapshot(snap => {
       if (snap.metadata && snap.metadata.fromCache && !snap.docs.length) return; // never trust an empty cache
       const m = new Map();
       for (const d of snap.docs) {
@@ -316,11 +333,11 @@ async function connect() {
       for (const p of S.pending) p.on ? m.set(p.k, p.at) : m.delete(p.k); // keep unsynced local edits
       S.days = m; saveLocal(); render();
       if (!(snap.metadata && snap.metadata.fromCache)) { R.live = true; clearTimeout(timer); setSync(S.pending.length ? 'warn' : 'ok'); }
-    }, () => setSync('warn'));
-    db.doc(`${R.base}/settings`).onSnapshot(s => {
+    }, () => { if (!R.readonly) setSync('warn'); }));
+    unsubs.push(db.doc(`${R.base}/settings`).onSnapshot(s => {
       if (s.exists) { const g = clampGoal(s.data().goal); if (g !== S.goal) { S.goal = g; saveLocal(); render(); } }
-    }, () => {});
-  } catch (e) { clearTimeout(timer); setSync(R ? 'warn' : 'local'); }
+    }, () => {}));
+  } catch (e) { clearTimeout(timer); if (!R?.readonly) setSync(R ? 'warn' : 'local'); }
 }
 
 /* ---------- actions ---------- */
@@ -329,12 +346,13 @@ async function setDay(k, on, at) {
   if (on === S.days.has(k)) return;                   // no duplicates
   const op = { k, on, at: on ? (at || Date.now()) : 0 };
   if (on) S.days.set(k, op.at); else S.days.delete(k);
+  if (!CAN_SYNC || R?.readonly) { saveLocal(); render(); return; } // nothing to sync to
   queue(op); render();
-  if (R) { try { await pushOp(op); S.pending = S.pending.filter(p => p !== op && !(p.k === k && p.on === on)); saveLocal(); if (R.live) setSync('ok'); } catch (e) { setSync('warn'); } }
+  if (R) { try { await pushOp(op); S.pending = S.pending.filter(p => p !== op && !(p.k === k && p.on === on)); saveLocal(); if (R.live) setSync('ok'); } catch (e) { if (refused(e)) goDeviceOnly(); else setSync('warn'); } }
 }
 async function setGoal(g) {
   S.goal = clampGoal(g); saveLocal(); render();
-  if (R) { try { await R.db.doc(`${R.base}/settings`).set({ goal: S.goal }); } catch (e) { setSync('warn'); } }
+  if (R && !R.readonly) { try { await R.db.doc(`${R.base}/settings`).set({ goal: S.goal }); } catch (e) { if (refused(e)) goDeviceOnly(); else setSync('warn'); } }
 }
 
 /* ---------- toast with undo ---------- */

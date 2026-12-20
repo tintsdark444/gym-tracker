@@ -19,7 +19,7 @@ A minimal, dark gym attendance tracker: log the days you train, then follow your
 - **+ Log Workout** logs today. Tap any past day on the calendar to add or remove a workout. Every change can be undone.
 - Stats: total visits, weekly streak, daily streak (each with its best), this week against the goal, and this month's attendance.
 - Monthly calendar with month navigation, a weekly progress card with an adjustable goal (1–7 days, default 4), and a 24-week consistency grid that reads like text: days run left to right, four weeks (Monday to Sunday) per row, newest at the bottom right.
-- **Saving:** when opened as a Claude artifact, workouts are stored in your private Claude account storage and synced across devices. A copy is always kept in the browser's `localStorage`, so opening `web/index.html` directly still works and keeps your data on that device.
+- **Saving:** when opened as a Claude artifact, workouts are stored in your private Claude account storage and synced across devices. A copy is always kept in the browser's `localStorage`, so opening `web/index.html` directly (or the GitHub Pages site) still works and keeps your data on that device. Visitors whose access to the artifact is view-only are told their workouts are saved on that device only; if they're later given access that can save, those workouts move into their account.
 
 ### Streak rules
 
